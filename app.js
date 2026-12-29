@@ -66,7 +66,7 @@ function update(){
  $("ratioLabel").textContent=A0>1e-8?"A с перегородкой / A без: "+fmt(A1/A0,2):"Воздействие отсутствует";
  $("play").setAttribute("aria-pressed",String(state.playing));$("play").setAttribute("aria-label",state.playing?"Остановить анимацию":"Запустить анимацию");
  $("play").innerHTML=state.playing?"Ⅱ <span>Пауза</span>":"▶ <span>Пуск</span>";
- updateObserved();updateWorkedExample();drawRes();drawTime();drawExperiment();drawCup(phase);
+ updateObserved();drawRes();drawTime();drawExperiment();drawCup(phase);
 }
 function connectGroup(id,prop,fn){$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;fn(b.dataset[prop]);update();});}
 connectGroup("cupSelect","cup",v=>{state.cup=v;state.graphCup=v});connectGroup("graphCup","cup",v=>state.graphCup=v);
@@ -150,8 +150,7 @@ function drawExperiment(){
 }
 function table(){
  let html="";for(const c of Object.values(DATA))V.forEach((v,i)=>{
-  const calculated=c.f0m[i]===null,source=calculated?'<small class="data-source">расч.</small>':'';
-  html+="<tr><td>"+c.label+"</td><td>"+v+"</td><td>"+fmt(c.depth[i])+"</td><td>"+fmt(c.H-c.depth[i])+"</td><td>"+fmt(theory(c,c.depth[i]))+"</td><td>"+fmt(displayFD(c,i),2)+source+"</td><td>"+fmt(c.b0[i],1)+"</td><td>"+fmt(c.f1m[i],1)+"</td><td>"+fmt(c.b1[i],1)+"</td></tr>";
+  html+="<tr><td>"+c.label+"</td><td>"+v+"</td><td>"+fmt(c.depth[i])+"</td><td>"+fmt(c.H-c.depth[i])+"</td><td>"+fmt(theory(c,c.depth[i]))+"</td><td>"+fmt(displayFD(c,i),2)+"</td><td>"+fmt(c.b0[i],1)+"</td><td>"+fmt(c.f1m[i],1)+"</td><td>"+fmt(c.b1[i],1)+"</td></tr>";
  });
  $("dataTable").querySelector("tbody").innerHTML=html;
 }
@@ -166,22 +165,6 @@ function updateObserved(){
   ? "Опыт при ходьбе (10 шагов, 3 повтора): в среднем пролилось "+fmt(row.mean,1)+" мл. Это измерение, а не результат модели."
   : "Испытания при ходьбе проведены только при 250 мл и двух заданных темпах.";
 }
-function updateWorkedExample(){
- const {m0,c}=model, R=m0.R/100, h=m0.h/100, k=1.84118/R;
- $("liveGeometry").textContent=c.label+" стакан, "+state.volume+" мл: h = "+fmt(h,4)+" м; Rₕ = "+fmt(R,4)+" м; k = 1,84118 / Rₕ ≈ "+fmt(k,1)+" м⁻¹.";
- $("liveFrequency").textContent="ω₀ = √(9,81 · "+fmt(k,1)+" · th("+fmt(k*h,3)+")) ≈ "+fmt(m0.w0,2)+" рад/с; ν₀ = ω₀/(2π) ≈ "+fmt(m0.fn,2)+" Гц.";
-}
-// Opening a section from a direct link also works after the section was collapsed.
-function revealDerivation(){
- const target=document.getElementById(location.hash.slice(1));
- if(target?.matches("details.derivation")) target.open=true;
-}
-window.addEventListener("hashchange",revealDerivation);
-document.querySelectorAll('a[href^="#"]').forEach(link=>link.addEventListener("click",()=>{
- const target=document.getElementById(link.getAttribute("href").slice(1));
- if(target?.matches("details.derivation")) target.open=true;
-}));
-revealDerivation();
 function drawWalk(cup,id){
  const g=chart(id,{xmin:0,xmax:2,ymin:0,ymax:25,xticks:[.5,1.5],yticks:[0,5,10,15,20,25],xformat:v=>v<1?"Обычный шаг":"Быстрый шаг",xlabel:"Средняя потеря, мл"});
  const {ctx,X,Y,pw}=g,barWidth=Math.min(46,pw/9);
@@ -201,7 +184,7 @@ function drawWalk(cup,id){
  });
 }
 function walkingTable(){
- $("walkingTable").querySelector("tbody").innerHTML=WALK.map(row=>"<tr><td>"+DATA[row.cup].label+"</td><td>"+(row.baffle?"Есть":"Нет")+"</td><td>"+paceName(row.pace)+"</td>"+row.values.map((v,i)=>"<td>"+v+(row.cup==="small"&&row.baffle&&row.pace==="fast"&&i===2?'<small class="data-source">принято</small>':"")+"</td>").join("")+"<td>"+fmt(row.mean,1)+"</td><td>"+fmt(row.sd,1)+"</td><td>"+fmt(row.sem,1)+"</td></tr>").join("");
+ $("walkingTable").querySelector("tbody").innerHTML=WALK.map(row=>"<tr><td>"+DATA[row.cup].label+"</td><td>"+(row.baffle?"Есть":"Нет")+"</td><td>"+paceName(row.pace)+"</td>"+row.values.map((v,i)=>"<td>"+v+"</td>").join("")+"<td>"+fmt(row.mean,1)+"</td><td>"+fmt(row.sd,1)+"</td><td>"+fmt(row.sem,1)+"</td></tr>").join("");
 
 }
 $("walkingCsv").addEventListener("click",()=>{
