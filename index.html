@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Кофе на бегу — ВПВ по механике</title>
+<meta name="description" content="Интерактивная модель колебаний воды в кофейных стаканах. Экспериментальные данные и расчёт резонанса.">
+<link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="topbar"><nav aria-label="Разделы"><a class="brand" href="#model">Кофе на бегу</a><div class="nav-links"><a href="#model">Расчёт</a><a href="#experiment">Измерения</a><a href="#walking">Ходьба</a><a href="#derivations">Вывод</a></div></nav></header>
+<main>
+<section class="intro" id="model"><div class="intro-copy"><p class="subject">Вопрос по выбору · Механика · МФТИ</p><h1>Кофе на бегу</h1><p class="lead">Как форма стакана, объём воды и перегородка влияют на колебания жидкости и потери при ходьбе?</p><p class="note">Выбери параметры опыта и сравни резонансные кривые. Ускорение задаётся условно, так как отдельно не измерялось.</p></div><a class="theory-link" href="#frequency-derivation">Вывод собственной частоты</a></section>
+<section class="workspace" aria-label="Интерактивная модель">
+<aside class="card controls">
+<h2>Параметры опыта</h2>
+<fieldset><legend>Стакан</legend><div class="seg" id="cupSelect"><button aria-pressed="true" data-cup="big">Большой<span>406 мл</span></button><button aria-pressed="false" data-cup="small">Маленький<span>268 мл</span></button></div></fieldset>
+<fieldset><legend>Объём жидкости <output id="volOut">150 мл</output></legend><input id="volume" type="range" min="50" max="250" step="50" value="150" aria-label="Объём жидкости"><div class="ticks"><span>50</span><span>100</span><span>150</span><span>200</span><span>250</span></div></fieldset>
+<fieldset><legend>Перегородка</legend><div class="switch-row"><span id="baffleText">Без перегородки</span><button class="toggle" role="switch" aria-checked="false" aria-label="Продольная перегородка" id="baffle"><span></span></button></div><p class="hint" id="gapHint">Эксперимент без перегородки</p></fieldset>
+<div class="rule"></div>
+<fieldset><legend>Темп ходьбы</legend><div class="seg compact" id="pace"><button aria-pressed="true" data-pace="normal">Обычный</button><button aria-pressed="false" data-pace="fast">Быстрый</button><button aria-pressed="false" data-pace="manual">Свой</button></div></fieldset>
+<fieldset><legend>Частота шагов <output id="paceOut">1,58 Гц</output></legend><input id="stepFreq" type="range" min=".5" max="4.5" step=".01" value="1.58" aria-label="Частота шагов"><div class="ticks"><span>0,5</span><span>2,5</span><span>4,5 Гц</span></div></fieldset>
+<fieldset><legend>Гармоника воздействия</legend><div class="seg compact" id="harmonic"><button data-harm="1" aria-pressed="true">Основная</button><button data-harm="2" aria-pressed="false">Вторая</button></div><p class="hint">Вторая гармоника имеет удвоенную частоту; её амплитуда не измерена.</p></fieldset>
+<fieldset><legend>Ускорение a₀ <output id="accOut">1,00 м/с²</output></legend><input id="accel" type="range" min="0" max="4" step=".05" value="1" aria-label="Амплитуда горизонтального ускорения"><div class="ticks"><span>0</span><span>2</span><span>4 м/с²</span></div></fieldset>
+<button id="reset" class="reset">Сбросить параметры</button>
+</aside>
+<div class="right-pane">
+<div class="metrics" aria-live="polite">
+<div class="metric"><span>Собственная частота</span><strong id="natural">3,63 <small>Гц</small></strong><p id="naturalNote">Цилиндрическое приближение</p></div>
+<div class="metric"><span>Затухание β</span><strong id="damping">0,4 <small>с⁻¹</small></strong><p>Оценка по затуханию</p></div>
+<div class="metric"><span>Частота воздействия</span><strong id="forcing">1,58 <small>Гц</small></strong><p id="forcingNote">Основная гармоника</p></div>
+</div>
+<div class="model-row">
+<article class="card cup-card"><div class="card-head"><div><h2>Колебания воды</h2><p>Схема поперечного сечения</p></div><button id="play" class="icon-btn" aria-pressed="true" aria-label="Остановить анимацию">Ⅱ <span>Пауза</span></button></div>
+<canvas id="cupCanvas" role="img" aria-label="Анимированное поперечное сечение стакана и уровень колеблющейся воды"></canvas>
+<div class="cup-values"><div><span>Глубина h</span><b id="depth">4,59 см</b></div><div><span>Запас до края</span><b id="freeboard">5,78 см</b></div><div><span>Амплитуда η</span><b id="amplitude">0,43 см</b></div></div>
+<div id="risk" class="risk safe" role="status"><div><strong id="riskTitle">Уровень ниже края</strong><p id="riskText">По расчётной модели при выбранном ускорении.</p></div></div>
+<p id="observedSpill" class="hint observed-spill"></p>
+</article>
+<article class="card chart-card"><div class="card-head"><div><h2>Резонансная кривая</h2><p>Амплитуда подъёма уровня у стенки, см</p></div><span class="tag" id="resLabel">ν = 1,58 Гц</span></div>
+<div class="legend"><span><i class="swatch teal"></i>Без перегородки</span><span><i class="swatch gold"></i>С перегородкой</span><span><i class="swatch limit"></i>Край стакана</span></div>
+<canvas id="resCanvas" role="img" aria-label="Резонансные кривые двух конфигураций и запас до края стакана"></canvas>
+<div class="chart-foot"><span>Вертикальная линия — выбранная частота воздействия.</span><span id="ratioLabel"></span></div>
+</article>
+</div>
+<article class="card time-card"><div class="card-head"><div><h2>Свободные колебания после удара</h2><p>Нормированная амплитуда η/η₀ · расчётные затухающие синусоиды</p></div></div><div class="legend"><span><i class="swatch teal"></i>Без перегородки</span><span><i class="swatch gold"></i>С перегородкой</span></div><canvas id="timeCanvas" role="img" aria-label="График нормированных свободных колебаний за четыре секунды"></canvas></article>
+</div>
+</section>
+<section id="experiment" class="section"><div class="section-title"><div><h2>Результаты измерений</h2></div><button id="csv" class="secondary-btn">Скачать CSV</button></div>
+<div class="data-grid"><article class="card data-plot"><h3>Коэффициент затухания от объёма</h3><div class="legend"><span><i class="swatch teal"></i>Без перегородки</span><span><i class="swatch gold"></i>С перегородкой</span></div><div class="seg compact inline" id="graphCup"><button aria-pressed="true" data-cup="big">Большой</button><button aria-pressed="false" data-cup="small">Маленький</button></div><canvas id="betaCanvas" role="img" aria-label="Коэффициенты затухания в зависимости от объёма"></canvas><p class="hint" id="betaSummary"></p></article>
+<article class="card data-plot"><h3>Частота затухающих колебаний ν<sub>d</sub></h3><div class="legend"><span><i class="swatch teal"></i>Без перегородки</span><span><i class="swatch gold"></i>С перегородкой</span></div><canvas id="freqCanvas" role="img" aria-label="Частота затухающих колебаний с перегородкой и без неё"></canvas><p class="hint">Без перегородки: измеренные и расчётные значения ν<sub>d</sub>.</p></article></div>
+<article class="card table-card"><div class="card-head"><div><h3>Сводная таблица</h3></div></div><div class="table-wrap"><table id="dataTable"><thead><tr><th>Стакан</th><th>V, мл</th><th>h, см</th><th>c, см</th><th>ν₀ теор., Гц</th><th colspan="2">Без перегородки</th><th colspan="2">С перегородкой</th></tr><tr><th colspan="5"></th><th>ν<sub>d</sub>, Гц</th><th>β, с⁻¹<br><small>оценка</small></th><th>ν<sub>d</sub>, Гц<br><small>оценка</small></th><th>β, с⁻¹<br><small>оценка</small></th></tr></thead><tbody></tbody></table></div></article>
+</section>
+<section id="walking" class="section">
+<div class="section-title"><h2>Проверка при ходьбе</h2><button id="walkingCsv" class="secondary-btn">Скачать CSV</button></div>
+<p class="walk-intro">В каждый стакан наливали 250 мл воды, проходили 10 шагов и измеряли оставшийся объём. Для каждой комбинации стакана, перегородки и темпа — три повторения (24 опыта).</p>
+<article class="card table-card">
+<h3>Средний объём пролитой воды</h3>
+<div class="legend"><span><i class="swatch teal"></i>Без перегородки</span><span><i class="swatch gold"></i>С перегородкой</span><span>Чёрные отрезки — ± σ среднего</span></div>
+<div class="walk-charts">
+<div><h4>Большой стакан</h4><canvas id="walkBig" role="img" aria-label="Средние потери воды в большом стакане, в миллилитрах"></canvas></div>
+<div><h4>Маленький стакан</h4><canvas id="walkSmall" role="img" aria-label="Средние потери воды в маленьком стакане, в миллилитрах"></canvas></div>
+</div>
+
+</article>
+<article class="card table-card">
+<h3>Результаты 24 опытов</h3>
+<div class="table-wrap"><table id="walkingTable"><thead><tr><th>Стакан</th><th>Перегородка</th><th>Темп</th><th>ΔV₁, мл</th><th>ΔV₂, мл</th><th>ΔV₃, мл</th><th>Среднее, мл</th><th>s, мл</th><th>σ ср., мл</th></tr></thead><tbody></tbody></table></div>
+
+</article>
+</section>
+<section id="derivations" class="section"><div class="section-title"><h2>Вывод формул</h2></div><p class="section-description">От исходных допущений до формул, используемых в расчёте. Нажми на название, чтобы раскрыть нужный вывод.</p><div class="derivation-stack"><details id="geometry-derivation" class="card derivation"><summary>Геометрия стакана и запас до края</summary><div class="derivation-body"><p>Стакан приближаем усечённым конусом. Отсчитываем вертикальную
+координату
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>
+от дна. Пусть
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>H</mi><annotation encoding="application/x-tex">H</annotation></semantics></math>
+— высота стакана,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mn>0</mn></msub><annotation encoding="application/x-tex">R_0</annotation></semantics></math>
+и
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mn>1</mn></msub><annotation encoding="application/x-tex">R_1</annotation></semantics></math>
+— радиусы дна и края,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
+— глубина воды.</p>
+<p><strong>Радиус на высоте воды.</strong> Из подобия треугольников
+следует, что радиус изменяется линейно:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>R</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>−</mo><msub><mi>R</mi><mn>0</mn></msub></mrow><mi>z</mi></mfrac><mo>=</mo><mfrac><mrow><msub><mi>R</mi><mn>1</mn></msub><mo>−</mo><msub><mi>R</mi><mn>0</mn></msub></mrow><mi>H</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>R</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>R</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><msub><mi>R</mi><mn>1</mn></msub><mo>−</mo><msub><mi>R</mi><mn>0</mn></msub></mrow><mi>H</mi></mfrac><mi>z</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{R(z)-R_0}{z}=\frac{R_1-R_0}{H},\qquad R(z)=R_0+\frac{R_1-R_0}{H}z.</annotation></semantics></math></p>
+<p>При
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mi>h</mi></mrow><annotation encoding="application/x-tex">z=h</annotation></semantics></math>
+получаем:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>R</mi><mi>h</mi></msub><mo>=</mo><msub><mi>R</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><msub><mi>R</mi><mn>1</mn></msub><mo>−</mo><msub><mi>R</mi><mn>0</mn></msub></mrow><mi>H</mi></mfrac><mi>h</mi><mo>,</mo><mspace width="2.0em"></mspace><mi>c</mi><mo>=</mo><mi>H</mi><mo>−</mo><mi>h</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">R_h=R_0+\frac{R_1-R_0}{H}h,\qquad c=H-h.</annotation></semantics></math></p>
+<p><strong>Объём.</strong> Тонкий слой имеет объём
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>V</mi><mo>=</mo><mi>π</mi><mi>R</mi><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mi>d</mi><mi>z</mi></mrow><annotation encoding="application/x-tex">dV=\pi R(z)^2dz</annotation></semantics></math>.
+Суммируем слои от дна до поверхности, подставляя линейную зависимость
+радиуса:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>V</mi><mo>=</mo><mi>π</mi><msubsup><mo>∫</mo><mn>0</mn><mi>h</mi></msubsup><msup><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>R</mi><mn>0</mn></msub><mo>+</mo><mfrac><mrow><msub><mi>R</mi><mn>1</mn></msub><mo>−</mo><msub><mi>R</mi><mn>0</mn></msub></mrow><mi>H</mi></mfrac><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mi>d</mi><mi>z</mi><mo>=</mo><mfrac><mrow><mi>π</mi><mi>h</mi></mrow><mn>3</mn></mfrac><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>R</mi><mn>0</mn><mn>2</mn></msubsup><mo>+</mo><msub><mi>R</mi><mn>0</mn></msub><msub><mi>R</mi><mi>h</mi></msub><mo>+</mo><msubsup><mi>R</mi><mi>h</mi><mn>2</mn></msubsup><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">V=\pi\int_0^h\left(R_0+\frac{R_1-R_0}{H}z\right)^2 dz=\frac{\pi h}{3}(R_0^2+R_0R_h+R_h^2).</annotation></semantics></math></p>
+<p>В эксперименте
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>
+измеряли напрямую штангенциркулем. Поэтому в вычислениях частоты
+используется измеренная глубина, а не глубина, найденная из упрощённой
+геометрии.</p>
+</div></details><details id="frequency-derivation" class="card derivation" open><summary>Собственная частота жидкости — полный вывод</summary><div class="derivation-body"><p>Искомая формула:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ν</mi><mn>0</mn></msub><mo>=</mo><mfrac><mn>1</mn><mrow><mn>2</mn><mi>π</mi></mrow></mfrac><msqrt><mrow><mi>g</mi><mi>k</mi><mo>th</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></msqrt><mo>,</mo><mspace width="2.0em"></mspace><mi>k</mi><mo>=</mo><mfrac><mn>1.84118</mn><msub><mi>R</mi><mi>h</mi></msub></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">\nu_0=\frac{1}{2\pi}\sqrt{gk\operatorname{th}(kh)},\qquad k=\frac{1.84118}{R_h}.</annotation></semantics></math></p>
+<p>Здесь
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ν</mi><mn>0</mn></msub><annotation encoding="application/x-tex">\nu_0</annotation></semantics></math>
+— частота собственных колебаний в Гц,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>k</mi><annotation encoding="application/x-tex">k</annotation></semantics></math>
+— волновое число (м⁻¹),
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>g</mi><mo>=</mo><mn>9</mn><mo>,</mo><mn>81</mn></mrow><annotation encoding="application/x-tex">g=9{,}81</annotation></semantics></math>
+м/с². Это результат для вертикального цилиндра. Наш стакан заменяем
+цилиндром радиуса
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mi>h</mi></msub><annotation encoding="application/x-tex">R_h</annotation></semantics></math>
+и глубины
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>h</mi><annotation encoding="application/x-tex">h</annotation></semantics></math>.</p>
+<h4 id="несжимаемая-жидкость-и-потенциал-скорости">Несжимаемая жидкость
+и потенциал скорости</h4>
+<p>Вода практически несжимаема, то есть объём малого элемента жидкости
+при движении не меняется. Математически это означает, что дивергенция
+скорости равна нулю:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>div</mo><mover><mi>v</mi><mo accent="true">→</mo></mover><mo>=</mo><mi>∇</mi><mo>⋅</mo><mover><mi>v</mi><mo accent="true">→</mo></mover><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\operatorname{div}\vec v=\nabla\cdot\vec v=0.</annotation></semantics></math></p>
+<p>Для малых волн считаем течение безвихревым. Тогда скорость можно
+выразить через скалярный потенциал
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>Φ</mi><annotation encoding="application/x-tex">\Phi</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>v</mi><mo accent="true">→</mo></mover><mo>=</mo><mi>∇</mi><mi>Φ</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\vec v=\nabla\Phi.</annotation></semantics></math></p>
+<p>Подставляем это в условие несжимаемости. Получается уравнение
+Лапласа:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>∇</mi><mo>⋅</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>∇</mi><mi>Φ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mi>Δ</mi><mi>Φ</mi><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\nabla\cdot(\nabla\Phi)=\Delta\Phi=0.</annotation></semantics></math></p>
+<h4 id="откуда-берётся-функция-бесселя">Откуда берётся функция
+Бесселя</h4>
+<p>Выбираем цилиндрические координаты:
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>
+— расстояние от оси,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>θ</mi><annotation encoding="application/x-tex">\theta</annotation></semantics></math>
+— угол,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">z=0</annotation></semantics></math>
+— уровень воды в покое,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mi>−</mi><mi>h</mi></mrow><annotation encoding="application/x-tex">z=-h</annotation></semantics></math>
+— дно. Нас интересует мода, у которой одна сторона поверхности
+поднимается, а противоположная опускается. Её угловая зависимость —
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>cos</mo><mi>θ</mi></mrow><annotation encoding="application/x-tex">\cos\theta</annotation></semantics></math>.</p>
+<p>Ищем решение с разделёнными переменными:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Φ</mi><mo>=</mo><mi>F</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>r</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>cos</mo><mi>θ</mi><mspace width="0.167em"></mspace><mi>Z</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>ω</mi><mn>0</mn></msub><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\Phi=F(r)\cos\theta\,Z(z)\cos(\omega_0t).</annotation></semantics></math></p>
+<p>Уравнение Лапласа в цилиндрических координатах:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><msup><mi>∂</mi><mn>2</mn></msup><mi>Φ</mi></mrow><mrow><mi>∂</mi><msup><mi>r</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mfrac><mn>1</mn><mi>r</mi></mfrac><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>r</mi></mrow></mfrac><mo>+</mo><mfrac><mn>1</mn><msup><mi>r</mi><mn>2</mn></msup></mfrac><mfrac><mrow><msup><mi>∂</mi><mn>2</mn></msup><mi>Φ</mi></mrow><mrow><mi>∂</mi><msup><mi>θ</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mfrac><mrow><msup><mi>∂</mi><mn>2</mn></msup><mi>Φ</mi></mrow><mrow><mi>∂</mi><msup><mi>z</mi><mn>2</mn></msup></mrow></mfrac><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{\partial^2\Phi}{\partial r^2}+\frac{1}{r}\frac{\partial\Phi}{\partial r}+\frac{1}{r^2}\frac{\partial^2\Phi}{\partial\theta^2}+\frac{\partial^2\Phi}{\partial z^2}=0.</annotation></semantics></math></p>
+<p>Подстановка даёт после сокращения общих множителей:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>F</mi><mi>″</mi></mrow><mi>F</mi></mfrac><mo>+</mo><mfrac><mrow><mi>F</mi><mi>′</mi></mrow><mrow><mi>r</mi><mi>F</mi></mrow></mfrac><mo>−</mo><mfrac><mn>1</mn><msup><mi>r</mi><mn>2</mn></msup></mfrac><mo>+</mo><mfrac><mrow><mi>Z</mi><mi>″</mi></mrow><mi>Z</mi></mfrac><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{F&#39;&#39;}{F}+\frac{F&#39;}{rF}-\frac{1}{r^2}+\frac{Z&#39;&#39;}{Z}=0.</annotation></semantics></math></p>
+<p>Радиальная часть зависит только от
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>r</mi><annotation encoding="application/x-tex">r</annotation></semantics></math>,
+вертикальная — только от
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>z</mi><annotation encoding="application/x-tex">z</annotation></semantics></math>.
+Поэтому вводим постоянную разделения
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msup><mi>k</mi><mn>2</mn></msup><annotation encoding="application/x-tex">k^2</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Z</mi><mi>″</mi><mo>−</mo><msup><mi>k</mi><mn>2</mn></msup><mi>Z</mi><mo>=</mo><mn>0</mn><mo>,</mo><mspace width="2.0em"></mspace><mi>F</mi><mi>″</mi><mo>+</mo><mfrac><mn>1</mn><mi>r</mi></mfrac><mi>F</mi><mi>′</mi><mo>+</mo><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>k</mi><mn>2</mn></msup><mo>−</mo><mfrac><mn>1</mn><msup><mi>r</mi><mn>2</mn></msup></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mi>F</mi><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">Z&#39;&#39;-k^2Z=0,\qquad F&#39;&#39;+\frac{1}{r}F&#39;+\left(k^2-\frac{1}{r^2}\right)F=0.</annotation></semantics></math></p>
+<p>Если в радиальном уравнении ввести
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mi>k</mi><mi>r</mi></mrow><annotation encoding="application/x-tex">x=kr</annotation></semantics></math>,
+получим:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>x</mi><mn>2</mn></msup><mfrac><mrow><msup><mi>d</mi><mn>2</mn></msup><mi>F</mi></mrow><mrow><mi>d</mi><msup><mi>x</mi><mn>2</mn></msup></mrow></mfrac><mo>+</mo><mi>x</mi><mfrac><mrow><mi>d</mi><mi>F</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>+</mo><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>x</mi><mn>2</mn></msup><mo>−</mo><mn>1</mn><mo stretchy="true" form="postfix">)</mo></mrow><mi>F</mi><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">x^2\frac{d^2F}{dx^2}+x\frac{dF}{dx}+(x^2-1)F=0.</annotation></semantics></math></p>
+<p>Это уравнение Бесселя первого порядка. Его решение, конечное при
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">r=0</annotation></semantics></math>,
+пропорционально
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mn>1</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>r</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">J_1(kr)</annotation></semantics></math>.
+Вторая независимая функция Бесселя расходится на оси и не подходит.</p>
+<h4 id="непроницаемые-стенки-и-число-1841">Непроницаемые стенки и число
+1,841</h4>
+<p>Через дно и боковую стенку вода не проходит. Значит нормальная
+компонента скорости там равна нулю:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mi>−</mi><mi>h</mi></mrow></msub><mo>=</mo><mn>0</mn><mo>,</mo><mspace width="2.0em"></mspace><msub><mrow><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>r</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>r</mi><mo>=</mo><msub><mi>R</mi><mi>h</mi></msub></mrow></msub><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\left.\frac{\partial\Phi}{\partial z}\right|_{z=-h}=0,\qquad \left.\frac{\partial\Phi}{\partial r}\right|_{r=R_h}=0.</annotation></semantics></math></p>
+<p>Первое условие выбирает
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Z</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mo>ch</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo>+</mo><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">Z(z)=\operatorname{ch}(k(z+h))</annotation></semantics></math>
+из решений вертикального уравнения: его производная равна нулю на
+дне.</p>
+<p>Второе условие даёт
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><msub><mi>J</mi><mn>1</mn></msub><mi>′</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><msub><mi>R</mi><mi>h</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">kJ_1&#39;(kR_h)=0</annotation></semantics></math>.
+Для ненулевой моды
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>≠</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">k\ne0</annotation></semantics></math>,
+откуда:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mn>1</mn></msub><mi>′</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><msub><mi>R</mi><mi>h</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">J_1&#39;(kR_h)=0.</annotation></semantics></math></p>
+<p>Первый ненулевой положительный корень производной
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>J</mi><mn>1</mn></msub><mi>′</mi></mrow><annotation encoding="application/x-tex">J_1&#39;</annotation></semantics></math>
+равен примерно
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>,</mo><mn>84118</mn></mrow><annotation encoding="application/x-tex">1{,}84118</annotation></semantics></math>.
+Именно поэтому появляется это число: его задаёт граничное условие на
+стенке, а не подбор параметра по нашим измерениям.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><msub><mi>R</mi><mi>h</mi></msub><mo>≈</mo><mn>1.84118</mn><mo>,</mo><mspace width="2.0em"></mspace><mi>k</mi><mo>≈</mo><mfrac><mn>1.84118</mn><msub><mi>R</mi><mi>h</mi></msub></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">kR_h\approx1.84118,\qquad k\approx\frac{1.84118}{R_h}.</annotation></semantics></math></p>
+<p>Итак, потенциал имеет вид</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Φ</mi><mo>=</mo><mi>B</mi><msub><mi>J</mi><mn>1</mn></msub><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>r</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>cos</mo><mi>θ</mi><mo>ch</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>z</mi><mo>+</mo><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo stretchy="true" form="postfix">)</mo></mrow><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>ω</mi><mn>0</mn></msub><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\Phi=BJ_1(kr)\cos\theta\operatorname{ch}(k(z+h))\cos(\omega_0 t).</annotation></semantics></math></p>
+<h4 id="условие-на-свободной-поверхности">Условие на свободной
+поверхности</h4>
+<p>Пусть
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>r</mi><mo>,</mo><mi>θ</mi><mo>,</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">\eta(r,\theta,t)</annotation></semantics></math>
+— малое отклонение уровня воды вверх от положения покоя. Поверхность
+движется вместе с жидкостью, поэтому её вертикальная скорость равна
+вертикальной скорости воды:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>∂</mi><mi>η</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mrow><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{\partial\eta}{\partial t}=\left.\frac{\partial\Phi}{\partial z}\right|_{z=0}.</annotation></semantics></math></p>
+<p>Давление на свободной поверхности равно атмосферному. Из
+линеаризованного уравнения Бернулли (отбрасываем член
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mrow><mo stretchy="true" form="prefix">|</mo><mover><mi>v</mi><mo accent="true">→</mo></mover><mo stretchy="true" form="postfix">|</mo></mrow><mn>2</mn></msup><mi>/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">|\vec v|^2/2</annotation></semantics></math>,
+малый второго порядка) получаем:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>t</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow></msub><mo>+</mo><mi>g</mi><mi>η</mi><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\left.\frac{\partial\Phi}{\partial t}\right|_{z=0}+g\eta=0.</annotation></semantics></math></p>
+<p>Дифференцируем второе уравнение по времени и подставляем первое:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mfrac><mrow><msup><mi>∂</mi><mn>2</mn></msup><mi>Φ</mi></mrow><mrow><mi>∂</mi><msup><mi>t</mi><mn>2</mn></msup></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow></msub><mo>+</mo><mi>g</mi><msub><mrow><mfrac><mrow><mi>∂</mi><mi>Φ</mi></mrow><mrow><mi>∂</mi><mi>z</mi></mrow></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow></msub><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\left.\frac{\partial^2\Phi}{\partial t^2}\right|_{z=0}+g\left.\frac{\partial\Phi}{\partial z}\right|_{z=0}=0.</annotation></semantics></math></p>
+<p>Теперь используем найденный потенциал. Вторая производная по времени
+равна
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mi>Φ</mi></mrow><annotation encoding="application/x-tex">-\omega_0^2\Phi</annotation></semantics></math>.
+Отношение производной по высоте к самой функции на поверхности:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mrow><mfrac><mrow><msub><mi>∂</mi><mi>z</mi></msub><mi>Φ</mi></mrow><mi>Φ</mi></mfrac><mo stretchy="true" form="postfix">|</mo></mrow><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow></msub><mo>=</mo><mfrac><mrow><mi>k</mi><mo>sh</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><mrow><mo>ch</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></mfrac><mo>=</mo><mi>k</mi><mo>th</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\left.\frac{\partial_z\Phi}{\Phi}\right|_{z=0}=\frac{k\operatorname{sh}(kh)}{\operatorname{ch}(kh)}=k\operatorname{th}(kh).</annotation></semantics></math></p>
+<p>Подставляем в граничное условие и сокращаем общий
+пространственно-временной множитель:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>+</mo><mi>g</mi><mi>k</mi><mo>th</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">-\omega_0^2+gk\operatorname{th}(kh)=0.</annotation></semantics></math></p>
+<p>Отсюда окончательно:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><menclose notation="box"><mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>=</mo><mi>g</mi><mi>k</mi><mo>th</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>k</mi><mi>h</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow></menclose><mo>,</mo><mspace width="2.0em"></mspace><menclose notation="box"><mrow><msub><mi>ν</mi><mn>0</mn></msub><mo>=</mo><mfrac><msub><mi>ω</mi><mn>0</mn></msub><mrow><mn>2</mn><mi>π</mi></mrow></mfrac></mrow></menclose><mi>.</mi></mrow><annotation encoding="application/x-tex">\boxed{\omega_0^2=gk\operatorname{th}(kh)},\qquad \boxed{\nu_0=\frac{\omega_0}{2\pi}}.</annotation></semantics></math></p>
+<p><strong>Ограничение.</strong> Мы пренебрегли вязкостью и
+поверхностным натяжением, предположили малые волны и строго
+цилиндрическую форму. Использование радиуса поверхности
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>R</mi><mi>h</mi></msub><annotation encoding="application/x-tex">R_h</annotation></semantics></math>
+вместо решения для конуса — приближение. С перегородкой эта же формула
+уже не обязана работать: меняются граничные условия. Для него используем
+частоту, найденную по видео.</p>
+<div class="worked" aria-live="polite"><h4>Подстановка для выбранного стакана (без перегородки)</h4><p id="liveGeometry"></p><p id="liveFrequency" class="result-line"></p></div></div></details><details id="damping-derivation" class="card derivation"><summary>Период, коэффициент затухания и собственная частота</summary><div class="derivation-body"><p>На видео выбираем два максимума уровня воды у одной и той же стенки.
+Пусть между ними
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>n</mi><annotation encoding="application/x-tex">n</annotation></semantics></math>
+полных колебаний (не число максимумов), а моменты времени равны
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>t</mi><mn>1</mn></msub><mo>,</mo><msub><mi>t</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">t_1,t_2</annotation></semantics></math>.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>T</mi><mi>d</mi></msub><mo>=</mo><mfrac><mrow><msub><mi>t</mi><mn>2</mn></msub><mo>−</mo><msub><mi>t</mi><mn>1</mn></msub></mrow><mi>n</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ν</mi><mi>d</mi></msub><mo>=</mo><mfrac><mn>1</mn><msub><mi>T</mi><mi>d</mi></msub></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ω</mi><mi>d</mi></msub><mo>=</mo><mn>2</mn><mi>π</mi><msub><mi>ν</mi><mi>d</mi></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">T_d=\frac{t_2-t_1}{n},\qquad \nu_d=\frac{1}{T_d},\qquad \omega_d=2\pi \nu_d.</annotation></semantics></math></p>
+<p>Если известны номера кадров, то
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mi>j</mi><mi>/</mi><msub><mi>ν</mi><mtext mathvariant="normal">кадр</mtext></msub></mrow><annotation encoding="application/x-tex">t=j/\nu_{\text{кадр}}</annotation></semantics></math>,
+где
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>j</mi><annotation encoding="application/x-tex">j</annotation></semantics></math>
+— номер кадра, а
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>ν</mi><mtext mathvariant="normal">кадр</mtext></msub><annotation encoding="application/x-tex">\nu_{\text{кадр}}</annotation></semantics></math>
+— частота съёмки. Не нужно брать время замедленного воспроизведения.</p>
+<p><strong>Свободное затухание.</strong> В одномодовом приближении
+уравнение имеет вид</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>η</mi><mo accent="true">̈</mo></mover><mo>+</mo><mn>2</mn><mi>β</mi><mover><mi>η</mi><mo accent="true">̇</mo></mover><mo>+</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mi>η</mi><mo>=</mo><mn>0</mn><mi>.</mi></mrow><annotation encoding="application/x-tex">\ddot\eta+2\beta\dot\eta+\omega_0^2\eta=0.</annotation></semantics></math></p>
+<p>Ищем решение
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>∝</mo><msup><mi>e</mi><mrow><mi>λ</mi><mi>t</mi></mrow></msup></mrow><annotation encoding="application/x-tex">\eta\propto e^{\lambda t}</annotation></semantics></math>.
+Подстановка даёт характеристическое уравнение:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>λ</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>β</mi><mi>λ</mi><mo>+</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>=</mo><mn>0</mn><mo>,</mo><mspace width="2.0em"></mspace><mi>λ</mi><mo>=</mo><mi>−</mi><mi>β</mi><mo>±</mo><mi>i</mi><msqrt><mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>β</mi><mn>2</mn></msup></mrow></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">\lambda^2+2\beta\lambda+\omega_0^2=0,\qquad \lambda=-\beta\pm i\sqrt{\omega_0^2-\beta^2}.</annotation></semantics></math></p>
+<p>Если
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>&lt;</mo><msub><mi>ω</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">\beta&lt;\omega_0</annotation></semantics></math>,
+решение представляет собой затухающую синусоиду:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>A</mi><mn>0</mn></msub><msup><mi>e</mi><mrow><mi>−</mi><mi>β</mi><mi>t</mi></mrow></msup><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>ω</mi><mi>d</mi></msub><mi>t</mi><mo>+</mo><mi>φ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>ω</mi><mi>d</mi></msub><mo>=</mo><msqrt><mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>β</mi><mn>2</mn></msup></mrow></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">\eta(t)=A_0e^{-\beta t}\cos(\omega_dt+\varphi),\qquad \omega_d=\sqrt{\omega_0^2-\beta^2}.</annotation></semantics></math></p>
+<p>Спад амплитуды описывается экспонентой
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>A</mi><mn>0</mn></msub><msup><mi>e</mi><mrow><mi>−</mi><mi>β</mi><mi>t</mi></mrow></msup></mrow><annotation encoding="application/x-tex">A(t)=A_0e^{-\beta t}</annotation></semantics></math>.
+Если два максимума одного знака разделены
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi><msub><mi>T</mi><mi>d</mi></msub></mrow><annotation encoding="application/x-tex">nT_d</annotation></semantics></math>,
+то</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub><mo>=</mo><msub><mi>A</mi><mn>1</mn></msub><msup><mi>e</mi><mrow><mi>−</mi><mi>β</mi><mi>n</mi><msub><mi>T</mi><mi>d</mi></msub></mrow></msup><mo>,</mo><mspace width="2.0em"></mspace><mfrac><msub><mi>A</mi><mn>1</mn></msub><msub><mi>A</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub></mfrac><mo>=</mo><msup><mi>e</mi><mrow><mi>β</mi><mi>n</mi><msub><mi>T</mi><mi>d</mi></msub></mrow></msup><mi>.</mi></mrow><annotation encoding="application/x-tex">A_{n+1}=A_1e^{-\beta nT_d},\qquad \frac{A_1}{A_{n+1}}=e^{\beta nT_d}.</annotation></semantics></math></p>
+<p>Логарифмируем и выражаем β:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><menclose notation="box"><mrow><mi>β</mi><mo>=</mo><mfrac><mn>1</mn><mrow><mi>n</mi><msub><mi>T</mi><mi>d</mi></msub></mrow></mfrac><mo>ln</mo><mfrac><msub><mi>A</mi><mn>1</mn></msub><msub><mi>A</mi><mrow><mi>n</mi><mo>+</mo><mn>1</mn></mrow></msub></mfrac></mrow></menclose><mi>.</mi></mrow><annotation encoding="application/x-tex">\boxed{\beta=\frac{1}{nT_d}\ln\frac{A_1}{A_{n+1}}}.</annotation></semantics></math></p>
+<p>При обработке нескольких пиков можно находить наклон графика
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>ln</mo><mi>A</mi><mo>=</mo><mo>ln</mo><msub><mi>A</mi><mn>0</mn></msub><mo>−</mo><mi>β</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">\ln A=\ln A_0-\beta t</annotation></semantics></math>;
+он равен
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>β</mi></mrow><annotation encoding="application/x-tex">-\beta</annotation></semantics></math>.
+Амплитуды можно брать в пикселях при неизменной линейной шкале. Чем
+больше β, тем быстрее спадает огибающая.</p>
+<p>Восстановление собственной частоты по затухающей частоте:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><menclose notation="box"><mrow><msub><mi>ω</mi><mn>0</mn></msub><mo>=</mo><msqrt><mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>2</mn><mi>π</mi><msub><mi>ν</mi><mi>d</mi></msub><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mi>β</mi><mn>2</mn></msup></mrow></msqrt></mrow></menclose><mi>.</mi></mrow><annotation encoding="application/x-tex">\boxed{\omega_0=\sqrt{(2\pi \nu_d)^2+\beta^2}}.</annotation></semantics></math></p>
+<p>В оценках с перегородкой используем эту формулу. Часть измерений
+приблизительна, поэтому в таблице стоят звёздочки.</p>
+</div></details><details id="forcing-derivation" class="card derivation"><summary>Вынужденные колебания и резонансная кривая</summary><div class="derivation-body"><p>Пусть стакан движется горизонтально с ускорением
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>t</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>a</mi><mn>0</mn></msub><mo>cos</mo><mi>ω</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">a(t)=a_0\cos\omega t</annotation></semantics></math>.
+В его системе отсчёта возникает сила инерции
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>−</mi><mi>m</mi><mover><mi>a</mi><mo accent="true">→</mo></mover></mrow><annotation encoding="application/x-tex">-m\vec a</annotation></semantics></math>.
+На медленно ускоряющемся стакане свободная поверхность перпендикулярна
+эффективной тяжести.</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><mrow><mi>d</mi><mi>z</mi></mrow><mrow><mi>d</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mi>−</mi><mfrac><mi>a</mi><mi>g</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>A</mi><mtext mathvariant="normal">ст</mtext></msub><mo>≈</mo><mfrac><mrow><msub><mi>R</mi><mi>h</mi></msub><msub><mi>a</mi><mn>0</mn></msub></mrow><mi>g</mi></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{dz}{dx}=-\frac{a}{g},\qquad A_{\text{ст}}\approx\frac{R_ha_0}{g}.</annotation></semantics></math></p>
+<p>Модель одного осциллятора записываем с внешним воздействием
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>0</mn></msub><mo>cos</mo><mi>ω</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">F_0\cos\omega t</annotation></semantics></math>
+(величина
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>F</mi><mn>0</mn></msub><annotation encoding="application/x-tex">F_0</annotation></semantics></math>
+имеет размерность ускорения уровня, это не сила в ньютонах):</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>η</mi><mo accent="true">̈</mo></mover><mo>+</mo><mn>2</mn><mi>β</mi><mover><mi>η</mi><mo accent="true">̇</mo></mover><mo>+</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mi>η</mi><mo>=</mo><msub><mi>F</mi><mn>0</mn></msub><mo>cos</mo><mi>ω</mi><mi>t</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\ddot\eta+2\beta\dot\eta+\omega_0^2\eta=F_0\cos\omega t.</annotation></semantics></math></p>
+<p>При очень медленном воздействии
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ω</mi><mo>→</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\omega\to0</annotation></semantics></math>
+производные практически исчезают. Тогда амплитуда равна
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>0</mn></msub><mi>/</mi><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup></mrow><annotation encoding="application/x-tex">F_0/\omega_0^2</annotation></semantics></math>.
+Приравниваем её к статическому наклону и получаем выбранный масштаб
+возбуждения:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mfrac><msub><mi>F</mi><mn>0</mn></msub><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup></mfrac><mo>≈</mo><mfrac><mrow><msub><mi>R</mi><mi>h</mi></msub><msub><mi>a</mi><mn>0</mn></msub></mrow><mi>g</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><msub><mi>F</mi><mn>0</mn></msub><mo>≈</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mfrac><mrow><msub><mi>R</mi><mi>h</mi></msub><msub><mi>a</mi><mn>0</mn></msub></mrow><mi>g</mi></mfrac><mi>.</mi></mrow><annotation encoding="application/x-tex">\frac{F_0}{\omega_0^2}\approx\frac{R_ha_0}{g},\qquad F_0\approx\omega_0^2\frac{R_ha_0}{g}.</annotation></semantics></math></p>
+<p>Теперь ищем установившееся (после окончания переходного процесса)
+решение:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mi>A</mi><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>ω</mi><mi>t</mi><mo>−</mo><mi>δ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\eta=A\cos(\omega t-\delta).</annotation></semantics></math></p>
+<p>Его производные равны</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mi>η</mi><mo accent="true">̇</mo></mover><mo>=</mo><mi>−</mi><mi>A</mi><mi>ω</mi><mo>sin</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>ω</mi><mi>t</mi><mo>−</mo><mi>δ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>,</mo><mspace width="2.0em"></mspace><mover><mi>η</mi><mo accent="true">̈</mo></mover><mo>=</mo><mi>−</mi><mi>A</mi><msup><mi>ω</mi><mn>2</mn></msup><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>ω</mi><mi>t</mi><mo>−</mo><mi>δ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">\dot\eta=-A\omega\sin(\omega t-\delta),\qquad \ddot\eta=-A\omega^2\cos(\omega t-\delta).</annotation></semantics></math></p>
+<p>Подставляем в уравнение; правую часть раскладываем как
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>F</mi><mn>0</mn></msub><mo>cos</mo><mrow><mo stretchy="true" form="prefix">(</mo><mrow><mo stretchy="true" form="prefix">(</mo><mi>ω</mi><mi>t</mi><mo>−</mo><mi>δ</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>+</mo><mi>δ</mi><mo stretchy="true" form="postfix">)</mo></mrow></mrow><annotation encoding="application/x-tex">F_0\cos((\omega t-\delta)+\delta)</annotation></semantics></math>.
+Приравниваем коэффициенты перед синусом и косинусом:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>ω</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><msub><mi>F</mi><mn>0</mn></msub><mo>cos</mo><mi>δ</mi><mo>,</mo><mspace width="2.0em"></mspace><mn>2</mn><mi>β</mi><mi>A</mi><mi>ω</mi><mo>=</mo><msub><mi>F</mi><mn>0</mn></msub><mo>sin</mo><mi>δ</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">A(\omega_0^2-\omega^2)=F_0\cos\delta,\qquad 2\beta A\omega=F_0\sin\delta.</annotation></semantics></math></p>
+<p>Возводим оба равенства в квадрат и складываем. По тождеству
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mo>sin</mo><mn>2</mn></msup><mi>δ</mi><mo>+</mo><msup><mo>cos</mo><mn>2</mn></msup><mi>δ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\sin^2\delta+\cos^2\delta=1</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>A</mi><mn>2</mn></msup><mrow><mo stretchy="true" form="prefix">[</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>ω</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>4</mn><msup><mi>β</mi><mn>2</mn></msup><msup><mi>ω</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">]</mo></mrow><mo>=</mo><msubsup><mi>F</mi><mn>0</mn><mn>2</mn></msubsup><mi>.</mi></mrow><annotation encoding="application/x-tex">A^2[(\omega_0^2-\omega^2)^2+4\beta^2\omega^2]=F_0^2.</annotation></semantics></math></p>
+<p>Выражаем амплитуду, подставляя
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><msub><mi>F</mi><mn>0</mn></msub><annotation encoding="application/x-tex">F_0</annotation></semantics></math>:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><menclose notation="box"><mrow><mi>A</mi><mrow><mo stretchy="true" form="prefix">(</mo><mi>ω</mi><mo stretchy="true" form="postfix">)</mo></mrow><mo>=</mo><mfrac><mrow><mrow><mo stretchy="true" form="prefix">(</mo><msub><mi>R</mi><mi>h</mi></msub><msub><mi>a</mi><mn>0</mn></msub><mi>/</mi><mi>g</mi><mo stretchy="true" form="postfix">)</mo></mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup></mrow><msqrt><mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>ω</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>4</mn><msup><mi>β</mi><mn>2</mn></msup><msup><mi>ω</mi><mn>2</mn></msup></mrow></msqrt></mfrac></mrow></menclose><mi>.</mi></mrow><annotation encoding="application/x-tex">\boxed{A(\omega)=\frac{(R_ha_0/g)\omega_0^2}{\sqrt{(\omega_0^2-\omega^2)^2+4\beta^2\omega^2}}}.</annotation></semantics></math></p>
+<p><strong>Где максимум?</strong> При фиксированном
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>a</mi><mn>0</mn></msub><mo>&gt;</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">a_0&gt;0</annotation></semantics></math>
+числитель не зависит от
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>ω</mi><annotation encoding="application/x-tex">\omega</annotation></semantics></math>.
+У амплитуды максимум там, где квадрат знаменателя
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>D</mi><annotation encoding="application/x-tex">D</annotation></semantics></math>
+минимален:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mo>=</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><msup><mi>ω</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><mn>4</mn><msup><mi>β</mi><mn>2</mn></msup><msup><mi>ω</mi><mn>2</mn></msup><mo>,</mo><mspace width="2.0em"></mspace><mi>D</mi><mi>′</mi><mo>=</mo><mn>4</mn><mi>ω</mi><mrow><mo stretchy="true" form="prefix">(</mo><msup><mi>ω</mi><mn>2</mn></msup><mo>−</mo><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>+</mo><mn>2</mn><msup><mi>β</mi><mn>2</mn></msup><mo stretchy="true" form="postfix">)</mo></mrow><mi>.</mi></mrow><annotation encoding="application/x-tex">D=(\omega_0^2-\omega^2)^2+4\beta^2\omega^2,\qquad D&#39;=4\omega(\omega^2-\omega_0^2+2\beta^2).</annotation></semantics></math></p>
+<p>При достаточно слабом затухании
+(<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>β</mi><mo>&lt;</mo><msub><mi>ω</mi><mn>0</mn></msub><mi>/</mi><msqrt><mn>2</mn></msqrt></mrow><annotation encoding="application/x-tex">\beta&lt;\omega_0/\sqrt{2}</annotation></semantics></math>)
+получаем ненулевую резонансную частоту:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ω</mi><mtext mathvariant="normal">рез</mtext></msub><mo>=</mo><msqrt><mrow><msubsup><mi>ω</mi><mn>0</mn><mn>2</mn></msubsup><mo>−</mo><mn>2</mn><msup><mi>β</mi><mn>2</mn></msup></mrow></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">\omega_{\text{рез}}=\sqrt{\omega_0^2-2\beta^2}.</annotation></semantics></math></p>
+<p>При большем β резонансный максимум становится ниже, а собственная и
+резонансная частоты не совпадают даже в модели. Для сильного затухания
+ненулевого резонансного максимума нет. Амплитуда возбуждения и движение
+руки не измерялись, поэтому это расчётная кривая, а не экспериментальная
+АЧХ.</p>
+</div></details><details id="spill-derivation" class="card derivation"><summary>Условие перелива и частоты ходьбы</summary><div class="derivation-body"><p>В простейшей модели амплитуда
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>A</mi><annotation encoding="application/x-tex">A</annotation></semantics></math>
+— максимальное отклонение уровня воды от положения покоя у стенки. До
+края осталось
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mo>=</mo><mi>H</mi><mo>−</mo><mi>h</mi></mrow><annotation encoding="application/x-tex">c=H-h</annotation></semantics></math>.
+Поэтому условие достижения края:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>≥</mo><mi>c</mi><mo>,</mo><mspace width="2.0em"></mspace><menclose notation="box"><mrow><mi>S</mi><mo>=</mo><mfrac><mi>A</mi><mrow><mi>H</mi><mo>−</mo><mi>h</mi></mrow></mfrac><mo>≥</mo><mn>1</mn></mrow></menclose><mi>.</mi></mrow><annotation encoding="application/x-tex">A\ge c,\qquad \boxed{S=\frac{A}{H-h}\ge1}.</annotation></semantics></math></p>
+<p><math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mi>S</mi><annotation encoding="application/x-tex">S</annotation></semantics></math>
+— безразмерный расчётный показатель риска, не вероятность пролива. После
+достижения края линейная модель не описывает потерю жидкости, брызги и
+изменение уровня.</p>
+<p>Частоту шагов находим делением числа шагов на время:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ν</mi><mtext mathvariant="normal">шаг</mtext></msub><mo>=</mo><mfrac><mi>N</mi><mi>t</mi></mfrac><mo>,</mo><mspace width="2.0em"></mspace><mi>ω</mi><mo>=</mo><mn>2</mn><mi>π</mi><mi>ν</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">\nu_{\text{шаг}}=\frac{N}{t},\qquad \omega=2\pi \nu.</annotation></semantics></math></p>
+<p>При обычной ходьбе
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi><mo>=</mo><mn>20</mn></mrow><annotation encoding="application/x-tex">N=20</annotation></semantics></math>,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>12</mn><mo>,</mo><mn>62</mn></mrow><annotation encoding="application/x-tex">t=12{,}62</annotation></semantics></math>
+с, значит
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ν</mi><mtext mathvariant="normal">шаг</mtext></msub><mo>≈</mo><mn>1</mn><mo>,</mo><mn>58</mn></mrow><annotation encoding="application/x-tex">\nu_{\text{шаг}}\approx1{,}58</annotation></semantics></math>
+Гц. При быстрой —
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>9</mn><mo>,</mo><mn>55</mn></mrow><annotation encoding="application/x-tex">t=9{,}55</annotation></semantics></math>
+с,
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ν</mi><mtext mathvariant="normal">шаг</mtext></msub><mo>≈</mo><mn>2</mn><mo>,</mo><mn>09</mn></mrow><annotation encoding="application/x-tex">\nu_{\text{шаг}}\approx2{,}09</annotation></semantics></math>
+Гц. Вторая гармоника имеет удвоенную частоту: 3,17 и 4,19 Гц. В реальном
+движении могут быть несколько гармоник, но их амплитуды не
+определялись.</p>
+<p>В испытаниях при ходьбе измеряли именно остаток объёма после 10
+шагов, а не амплитуду. Поэтому сравниваем потери воды независимо от
+симуляции.</p>
+</div></details><details id="statistics-derivation" class="card derivation"><summary>Обработка результатов и случайная погрешность</summary><div class="derivation-body"><p>В каждом из трёх повторений измеряли остаток воды. Потеря равна
+разности исходного и оставшегося объёма:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>Δ</mi><msub><mi>V</mi><mi>i</mi></msub><mo>=</mo><mn>250</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">мл</mtext><mo>−</mo><msub><mi>V</mi><mrow><mtext mathvariant="normal">ост</mtext><mo>,</mo><mi>i</mi></mrow></msub><mi>.</mi></mrow><annotation encoding="application/x-tex">\Delta V_i=250\ \text{мл}-V_{\text{ост},i}.</annotation></semantics></math></p>
+<p>Среднее значение и выборочное стандартное отклонение:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mrow><mi>Δ</mi><mi>V</mi></mrow><mo accent="true">¯</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>n</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>Δ</mi><msub><mi>V</mi><mi>i</mi></msub><mo>,</mo><mspace width="2.0em"></mspace><mi>s</mi><mo>=</mo><msqrt><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><msup><mrow><mo stretchy="true" form="prefix">(</mo><mi>Δ</mi><msub><mi>V</mi><mi>i</mi></msub><mo>−</mo><mover><mrow><mi>Δ</mi><mi>V</mi></mrow><mo accent="true">¯</mo></mover><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><mrow><mi>n</mi><mo>−</mo><mn>1</mn></mrow></mfrac></msqrt><mi>.</mi></mrow><annotation encoding="application/x-tex">\overline{\Delta V}=\frac{1}{n}\sum_{i=1}^{n}\Delta V_i,\qquad s=\sqrt{\frac{\sum_{i=1}^{n}(\Delta V_i-\overline{\Delta V})^2}{n-1}}.</annotation></semantics></math></p>
+<p>Стандартная ошибка среднего
+<math display="inline" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mtext mathvariant="normal">ср</mtext></msub><mo>=</mo><mi>s</mi><mi>/</mi><msqrt><mi>n</mi></msqrt></mrow><annotation encoding="application/x-tex">\sigma_{\text{ср}}=s/\sqrt n</annotation></semantics></math>
+показывает случайную неопределённость среднего по повторам. Например,
+для маленького стакана без перегородки при быстрой ходьбе потери 24, 7 и
+14 мл:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover><mrow><mi>Δ</mi><mi>V</mi></mrow><mo accent="true">¯</mo></mover><mo>=</mo><mfrac><mrow><mn>24</mn><mo>+</mo><mn>7</mn><mo>+</mo><mn>14</mn></mrow><mn>3</mn></mfrac><mo>=</mo><mn>15</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">мл</mtext><mo>,</mo></mrow><annotation encoding="application/x-tex">\overline{\Delta V}=\frac{24+7+14}{3}=15\ \text{мл},</annotation></semantics></math></p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mtext mathvariant="normal">ср</mtext></msub><mo>=</mo><msqrt><mfrac><mrow><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>24</mn><mo>−</mo><mn>15</mn><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>7</mn><mo>−</mo><mn>15</mn><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup><mo>+</mo><msup><mrow><mo stretchy="true" form="prefix">(</mo><mn>14</mn><mo>−</mo><mn>15</mn><mo stretchy="true" form="postfix">)</mo></mrow><mn>2</mn></msup></mrow><mrow><mn>3</mn><mo>⋅</mo><mn>2</mn></mrow></mfrac></msqrt><mo>≈</mo><mn>4.9</mn><mspace width="0.222em"></mspace><mtext mathvariant="normal">мл</mtext><mi>.</mi></mrow><annotation encoding="application/x-tex">\sigma_{\text{ср}}=\sqrt{\frac{(24-15)^2+(7-15)^2+(14-15)^2}{3\cdot2}}\approx4.9\ \text{мл}.</annotation></semantics></math></p>
+<p>Уменьшение средних потерь:</p>
+<p><math display="block" xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mrow><mo stretchy="true" form="prefix">(</mo><mn>1</mn><mo>−</mo><mfrac><msub><mover><mrow><mi>Δ</mi><mi>V</mi></mrow><mo accent="true">¯</mo></mover><mtext mathvariant="normal">с перег.</mtext></msub><msub><mover><mrow><mi>Δ</mi><mi>V</mi></mrow><mo accent="true">¯</mo></mover><mtext mathvariant="normal">без перег.</mtext></msub></mfrac><mo stretchy="true" form="postfix">)</mo></mrow><mo>⋅</mo><mn>100</mn><mi>%</mi><mi>.</mi></mrow><annotation encoding="application/x-tex">E=\left(1-\frac{\overline{\Delta V}_{\text{с перег.}}}{\overline{\Delta V}_{\text{без перег.}}}\right)\cdot100\%.</annotation></semantics></math></p>
+<p>Если исходная потеря равна нулю, процентное уменьшение не определено.
+Полная погрешность не вычислялась, поскольку инструментальная
+погрешность мерной ёмкости неизвестна. Всего три повтора на режим, так
+что проценты следует понимать как описательное сравнение.</p>
+</div></details></div></section>
+<footer>ВПВ по механике. Расчёт выполнен по модели линейного осциллятора.</footer>
+</main></body></html>
